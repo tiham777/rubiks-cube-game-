@@ -1,0 +1,1934 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0a0e1a">
+<title>Rubik's Cube — Premium</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg-0:#06080f;
+  --bg-1:#0d1322;
+  --bg-2:#161e35;
+  --fg:#eef2fb;
+  --fg-dim:#9aa6c4;
+  --fg-muted:#5b6788;
+  --accent:#5b8cff;
+  --accent-2:#8b5bff;
+  --success:#22d39a;
+  --warn:#ffb648;
+  --danger:#ff5c7c;
+  --glass:rgba(20,28,50,.55);
+  --glass-strong:rgba(16,22,42,.85);
+  --stroke:rgba(255,255,255,.07);
+  --stroke-strong:rgba(255,255,255,.14);
+  --shadow-1:0 8px 24px rgba(0,0,0,.35);
+  --shadow-2:0 24px 60px rgba(0,0,0,.45);
+  --radius:14px;
+  --bg-glow-top:#1a2342;
+  --bg-glow-bot:#11182f;
+  --vignette:rgba(0,0,0,.55);
+}
+/* Light theme overrides */
+[data-theme="light"]{
+  --bg-0:#eef1f7;
+  --bg-1:#e2e7f1;
+  --bg-2:#ffffff;
+  --fg:#1a2236;
+  --fg-dim:#4a5673;
+  --fg-muted:#8794ad;
+  --accent:#3b6ee0;
+  --accent-2:#7c4dd6;
+  --success:#1aa370;
+  --warn:#cc8a18;
+  --danger:#e23a5d;
+  --glass:rgba(255,255,255,.7);
+  --glass-strong:rgba(255,255,255,.92);
+  --stroke:rgba(0,0,0,.08);
+  --stroke-strong:rgba(0,0,0,.16);
+  --shadow-1:0 8px 24px rgba(40,55,90,.18);
+  --shadow-2:0 24px 60px rgba(40,55,90,.22);
+  --bg-glow-top:#d8e1f1;
+  --bg-glow-bot:#e7ecf5;
+  --vignette:rgba(40,55,90,.12);
+}
+html,body{height:100%}
+body{
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 0%, var(--bg-glow-top) 0%, transparent 55%),
+    radial-gradient(ellipse 70% 50% at 50% 100%, var(--bg-glow-bot) 0%, transparent 60%),
+    linear-gradient(180deg, var(--bg-0) 0%, var(--bg-1) 100%);
+  color:var(--fg);
+  font-family:'Inter',system-ui,sans-serif;
+  overflow:hidden;height:100vh;
+  display:flex;flex-direction:column;
+  user-select:none;-webkit-user-select:none;
+  -webkit-tap-highlight-color:transparent;
+  transition:background .4s, color .4s;
+}
+/* Vignette overlay */
+body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:1;
+  background:radial-gradient(ellipse at center, transparent 40%, var(--vignette) 100%);
+  transition:background .4s;
+}
+
+/* ============ Canvas ============ */
+#canvas-wrap{flex:1;position:relative;overflow:hidden}
+#canvas-wrap canvas{display:block;width:100%;height:100%}
+
+/* ============ Top Bar ============ */
+#topbar{
+  position:absolute;top:14px;left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;gap:0;
+  background:var(--glass);
+  backdrop-filter:blur(18px) saturate(140%);
+  -webkit-backdrop-filter:blur(18px) saturate(140%);
+  border:1px solid var(--stroke);
+  border-radius:12px;
+  padding:5px 4px;
+  box-shadow:var(--shadow-1);
+  z-index:20;
+}
+.stat{
+  display:flex;flex-direction:column;align-items:center;
+  padding:1px 10px;min-width:56px;
+  border-right:1px solid var(--stroke);
+}
+.stat:last-child{border-right:none}
+.stat .label{
+  font-size:8px;font-weight:600;letter-spacing:1px;
+  color:var(--fg-muted);text-transform:uppercase;margin-bottom:1px;
+}
+.stat .value{
+  font-family:'JetBrains Mono',monospace;
+  font-size:13px;font-weight:700;
+  color:var(--fg);font-variant-numeric:tabular-nums;
+  letter-spacing:-.3px;
+}
+.stat.timer .value{color:#fff;font-size:15px}
+.stat.timer .value.running{color:var(--accent)}
+.stat.solved-count .value{color:var(--success)}
+.stat.best .value{color:var(--warn)}
+
+/* ============ Status overlay ============ */
+#status{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) scale(.9);
+  font-size:54px;font-weight:800;letter-spacing:3px;
+  pointer-events:none;z-index:18;opacity:0;
+  transition:opacity .4s, transform .5s cubic-bezier(.34,1.56,.64,1);
+  color:#fff;
+  text-shadow:0 0 40px rgba(34,211,154,.6), 0 0 80px rgba(34,211,154,.3);
+  font-family:'Inter',sans-serif;
+}
+#status.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#status .sub{
+  display:block;font-size:14px;font-weight:500;letter-spacing:2px;
+  color:var(--fg-dim);text-shadow:none;margin-top:8px;text-align:center;
+}
+
+/* ============ Bottom controls ============ */
+#controls{
+  position:relative;z-index:20;
+  background:linear-gradient(180deg, transparent 0%, rgba(6,8,15,.6) 30%, rgba(6,8,15,.92) 100%);
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border-top:1px solid var(--stroke);
+  padding:14px 16px 18px;
+  display:flex;flex-direction:column;align-items:center;gap:10px;
+}
+.move-row{
+  display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;
+}
+.group{display:flex;gap:4px;align-items:center;padding:3px;border-radius:11px;background:rgba(255,255,255,.025);border:1px solid var(--stroke)}
+.sep{width:1px;height:26px;background:var(--stroke);margin:0 2px}
+.face-btn{
+  width:42px;height:42px;border:none;border-radius:8px;
+  font-family:'JetBrains Mono',monospace;
+  font-size:15px;font-weight:700;cursor:pointer;
+  color:#fff;
+  display:flex;align-items:center;justify-content:center;
+  position:relative;overflow:hidden;
+  transition:transform .14s cubic-bezier(.34,1.56,.64,1), box-shadow .14s, filter .14s;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18), inset 0 -2px 0 rgba(0,0,0,.22), 0 2px 6px rgba(0,0,0,.25);
+}
+.face-btn::before{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(180deg, rgba(255,255,255,.14) 0%, transparent 50%, rgba(0,0,0,.18) 100%);
+  pointer-events:none;
+}
+.face-btn:hover{transform:translateY(-2px);filter:brightness(1.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.22), 0 6px 14px rgba(0,0,0,.4)}
+.face-btn:active{transform:translateY(0) scale(.94);filter:brightness(.95)}
+.face-btn.prime{filter:saturate(.6) brightness(.78);font-size:13px}
+.face-btn.prime:hover{filter:saturate(.8) brightness(.95)}
+
+.face-U{background:linear-gradient(135deg,#fafafa,#d8d8d8);color:#111;text-shadow:0 1px 0 rgba(255,255,255,.4)}
+.face-D{background:linear-gradient(135deg,#ffd500,#e6b800);color:#1a1300}
+.face-L{background:linear-gradient(135deg,#ff8a1f,#e6650a);color:#fff}
+.face-R{background:linear-gradient(135deg,#e63953,#b81d3a);color:#fff}
+.face-F{background:linear-gradient(135deg,#1f6fff,#0046cc);color:#fff}
+.face-B{background:linear-gradient(135deg,#1eb86a,#007a3a);color:#fff}
+
+/* Action buttons row */
+.action-row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px}
+.btn-action{
+  height:38px;padding:0 16px;border:1px solid var(--stroke-strong);
+  border-radius:10px;font-family:'Inter',sans-serif;
+  font-size:13px;font-weight:600;letter-spacing:.3px;
+  cursor:pointer;transition:transform .14s, box-shadow .14s, background .14s, color .14s;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  background:rgba(255,255,255,.05);color:var(--fg);
+}
+.btn-action:hover{transform:translateY(-1px);background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.22)}
+.btn-action:active{transform:translateY(0) scale(.97)}
+.btn-action:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.btn-action.primary{
+  background:linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
+  color:#fff;border-color:transparent;
+  box-shadow:0 4px 14px rgba(91,140,255,.35), inset 0 1px 0 rgba(255,255,255,.25);
+}
+.btn-action.primary:hover{box-shadow:0 8px 22px rgba(91,140,255,.5), inset 0 1px 0 rgba(255,255,255,.3);filter:brightness(1.06)}
+.btn-action.success{
+  background:linear-gradient(135deg, var(--success) 0%, #16b87f 100%);
+  color:#04130d;border-color:transparent;
+  box-shadow:0 4px 14px rgba(34,211,154,.3), inset 0 1px 0 rgba(255,255,255,.3);
+}
+.btn-action.success:hover{box-shadow:0 8px 22px rgba(34,211,154,.45);filter:brightness(1.06)}
+.btn-action.ghost{background:transparent;color:var(--fg-dim)}
+.btn-action.ghost:hover{color:var(--fg);background:rgba(255,255,255,.05)}
+.btn-icon{
+  width:38px;height:38px;padding:0;
+}
+.difficulty{
+  display:flex;align-items:center;gap:2px;
+  background:rgba(255,255,255,.04);
+  border:1px solid var(--stroke);
+  border-radius:10px;padding:3px;
+}
+.diff-btn{
+  padding:6px 10px;border:none;background:transparent;
+  color:var(--fg-muted);font-family:'Inter',sans-serif;
+  font-size:11px;font-weight:600;letter-spacing:.4px;
+  cursor:pointer;border-radius:7px;transition:all .15s;
+}
+.diff-btn:hover{color:var(--fg-dim)}
+.diff-btn.active{background:rgba(91,140,255,.22);color:#fff}
+
+/* ============ Settings panel ============ */
+#overlay{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.55);backdrop-filter:blur(4px);opacity:0;pointer-events:none;transition:opacity .25s}
+#overlay.open{opacity:1;pointer-events:auto}
+.panel{
+  position:fixed;z-index:101;
+  background:linear-gradient(180deg, var(--bg-2) 0%, var(--bg-1) 100%);
+  border:1px solid var(--stroke-strong);
+  border-radius:18px;
+  padding:24px 26px;
+  box-shadow:var(--shadow-2);
+  opacity:0;pointer-events:none;
+  transition:opacity .25s, transform .3s cubic-bezier(.32,.72,0,1);
+}
+#settings-panel{
+  bottom:20px;left:50%;transform:translate(-50%,30px);
+  width:420px;max-width:calc(100vw - 32px);
+  max-height:calc(100vh - 60px);
+  overflow-y:auto;
+  scrollbar-width:thin;scrollbar-color:var(--stroke-strong) transparent;
+}
+#settings-panel::-webkit-scrollbar{width:6px}
+#settings-panel::-webkit-scrollbar-thumb{background:var(--stroke-strong);border-radius:3px}
+#overlay.open #settings-panel{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
+.panel h2{
+  font-size:13px;font-weight:700;color:var(--fg-dim);
+  letter-spacing:1.5px;margin:0 0 18px;text-transform:uppercase;
+  display:flex;justify-content:space-between;align-items:center;
+}
+.panel h2 .close{
+  width:24px;height:24px;border-radius:6px;
+  background:rgba(255,255,255,.06);border:none;color:var(--fg-dim);
+  font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  transition:all .15s;
+}
+.panel h2 .close:hover{background:rgba(255,255,255,.12);color:var(--fg)}
+.panel .row{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;padding:6px 0}
+.panel .row:last-child{margin-bottom:0}
+.panel .label{font-size:14px;color:var(--fg);font-weight:500}
+.panel .label small{display:block;font-size:11px;color:var(--fg-muted);margin-top:2px;font-weight:400}
+.toggle{position:relative;width:42px;height:24px;background:rgba(127,127,127,.25);border-radius:12px;cursor:pointer;transition:background .2s;flex-shrink:0;border:1px solid var(--stroke)}
+.toggle.on{background:var(--success);border-color:transparent}
+.toggle::after{content:'';position:absolute;top:2px;left:2px;width:18px;height:18px;background:#fff;border-radius:50%;transition:transform .22s cubic-bezier(.34,1.56,.64,1);box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.toggle.on::after{transform:translateX(18px)}
+
+/* Theme switch (Dark / Light segmented control) */
+.theme-switch{display:flex;gap:2px;background:rgba(255,255,255,.08);border:1px solid var(--stroke);border-radius:9px;padding:3px;flex-shrink:0}
+[data-theme="light"] .theme-switch{background:rgba(0,0,0,.05)}
+.theme-btn{
+  padding:5px 12px;border:none;background:transparent;
+  color:var(--fg-muted);font-family:'Inter',sans-serif;
+  font-size:12px;font-weight:600;cursor:pointer;border-radius:6px;
+  transition:all .15s;white-space:nowrap;
+}
+.theme-btn:hover{color:var(--fg-dim)}
+.theme-btn.active{background:var(--accent);color:#fff;box-shadow:0 2px 6px rgba(91,140,255,.35)}
+
+/* Divider between settings rows and keyboard shortcuts */
+.panel-divider{height:1px;background:var(--stroke);margin:14px -4px}
+
+input[type=range]{-webkit-appearance:none;width:140px;height:4px;background:rgba(255,255,255,.1);border-radius:2px;outline:none;flex-shrink:0}
+[data-theme="light"] input[type=range]{background:rgba(0,0,0,.12)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--accent);cursor:pointer;border:none;box-shadow:0 0 0 4px rgba(91,140,255,.18)}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--accent);cursor:pointer;border:none}
+
+/* Help panel keys */
+.key-group{margin-bottom:14px}
+.key-group:last-child{margin-bottom:0}
+.key-group-title{font-size:11px;font-weight:700;color:var(--accent);letter-spacing:1px;text-transform:uppercase;margin-bottom:8px}
+.key-row{display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:13px;color:var(--fg-dim)}
+.key-row + .key-row{border-top:1px solid var(--stroke)}
+kbd{
+  font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600;
+  background:rgba(127,127,127,.16);border:1px solid var(--stroke-strong);
+  border-bottom-width:2px;border-radius:5px;padding:2px 7px;color:var(--fg);
+  min-width:22px;text-align:center;display:inline-block;
+}
+
+/* ============ Opening Animation ============ */
+#opening{
+  position:fixed;inset:0;z-index:300;
+  background:radial-gradient(ellipse at 50% 40%, #111a30 0%, #06080f 55%, #020308 100%);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  overflow:hidden;
+  transition:opacity .65s cubic-bezier(.5,0,.1,1), transform .7s cubic-bezier(.5,0,.1,1);
+  pointer-events:auto;
+  opacity:1;
+}
+#opening.hide{
+  opacity:0;
+  transform:scale(1.12);
+  pointer-events:none;
+}
+#opening.dismissed{display:none}
+#opening-canvas{
+  position:absolute;inset:0;width:100%;height:100%;
+  pointer-events:none;
+}
+#opening-content{
+  position:relative;z-index:2;
+  text-align:center;
+  display:flex;flex-direction:column;align-items:center;
+  gap:6px;
+}
+#opening-logo{
+  position:relative;
+  margin-bottom:4px;
+}
+#opening-title{
+  font-family:'Inter',sans-serif;
+  font-size:clamp(30px, 7.5vw, 70px);
+  font-weight:800;
+  letter-spacing:.15em;
+  background:linear-gradient(135deg, #5b8cff 0%, #8b5bff 40%, #5b8cff 100%);
+  -webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;
+  background-clip:text;
+  filter:drop-shadow(0 0 50px rgba(91,140,255,.25)) drop-shadow(0 0 100px rgba(139,91,255,.12));
+  margin:0;
+  line-height:1.15;
+  opacity:0;
+  transform:translateY(12px);
+  animation:openingTitleIn 1.1s cubic-bezier(.16,1,.3,1) .7s forwards;
+}
+@keyframes openingTitleIn{
+  to{opacity:1;transform:translateY(0)}
+}
+#opening-sub{
+  font-family:'Inter',sans-serif;
+  font-size:clamp(10px, 2vw, 17px);
+  font-weight:600;
+  letter-spacing:.55em;
+  color:var(--fg-dim);
+  margin:4px 0 0;
+  opacity:0;
+  transform:translateY(8px);
+  animation:openingSubIn .8s cubic-bezier(.16,1,.3,1) 1.8s forwards;
+}
+@keyframes openingSubIn{
+  to{opacity:1;transform:translateY(0)}
+}
+#opening-prompt{
+  font-family:'Inter',sans-serif;
+  font-size:clamp(11px, 1.5vw, 14px);
+  font-weight:500;
+  letter-spacing:.35em;
+  text-transform:uppercase;
+  color:var(--fg-muted);
+  margin-top:32px;
+  cursor:pointer;
+  opacity:0;
+  animation:promptPulse 2.4s ease-in-out 3s infinite;
+}
+@keyframes promptPulse{
+  0%,100%{opacity:.25}
+  50%{opacity:1}
+}
+#opening-brand{
+  font-family:'Inter',sans-serif;
+  font-size:clamp(8px, 1vw, 11px);
+  font-weight:500;
+  letter-spacing:.25em;
+  color:rgba(255,255,255,.08);
+  position:absolute;bottom:24px;left:50%;transform:translateX(-50%);
+  z-index:2;
+  opacity:0;
+  animation:brandFade 1s ease 3.5s forwards;
+}
+@keyframes brandFade{to{opacity:1}}
+
+/* Confetti canvas */
+#confetti{position:fixed;inset:0;z-index:50;pointer-events:none}
+
+/* ============ Responsive ============ */
+@media(max-width:780px){
+  .stat{padding:1px 8px;min-width:48px}
+  .stat .value{font-size:12px}
+  .stat.timer .value{font-size:13px}
+  .face-btn{width:38px;height:38px;font-size:13px}
+  .face-btn.prime{font-size:11px}
+}
+@media(max-width:520px){
+  #opening-prompt{margin-top:20px}
+  #opening-brand{bottom:16px}
+  #topbar{top:8px;padding:4px 3px;border-radius:10px}
+  .stat{padding:1px 6px;min-width:42px}
+  .stat .label{font-size:8px}
+  .stat .value{font-size:11px}
+  .stat.timer .value{font-size:13px}
+  #controls{padding:10px 8px 12px;gap:8px}
+  .face-btn{width:34px;height:34px;font-size:12px;border-radius:6px}
+  .face-btn.prime{font-size:10px}
+  .btn-action{height:34px;padding:0 12px;font-size:12px}
+  .btn-icon{width:34px;height:34px}
+  .group{padding:2px}
+  .sep{margin:0 1px}
+  .diff-btn{font-size:10px;padding:5px 8px}
+}
+</style>
+</head>
+<body>
+<div id="opening">
+  <canvas id="opening-canvas"></canvas>
+  <div id="opening-content">
+    <div id="opening-logo">
+      <h1 id="opening-title">RUBIK'S CUBE</h1>
+    </div>
+    <p id="opening-sub">PREMIUM EDITION</p>
+    <p id="opening-prompt">TAP TO START</p>
+  </div>
+  <div id="opening-brand">© rubik's cube premium</div>
+</div>
+<div id="canvas-wrap">
+  <div id="topbar">
+    <div class="stat timer">
+      <div class="label">Time</div>
+      <div class="value" id="timer">00:00.0</div>
+    </div>
+    <div class="stat">
+      <div class="label">Moves</div>
+      <div class="value" id="moves">0</div>
+    </div>
+    <div class="stat best">
+      <div class="label">Best</div>
+      <div class="value" id="best-time">--:--</div>
+    </div>
+    <div class="stat solved-count">
+      <div class="label">Solved</div>
+      <div class="value" id="solved-count">0</div>
+    </div>
+  </div>
+
+  <div id="status">SOLVED<span class="sub" id="status-sub">Great job!</span></div>
+</div>
+
+<div id="controls">
+  <div class="move-row">
+    <div class="group">
+      <button class="face-btn face-U" data-face="U">U</button>
+      <button class="face-btn face-U prime" data-face="U'">U'</button>
+    </div>
+    <div class="sep"></div>
+    <div class="group">
+      <button class="face-btn face-D" data-face="D">D</button>
+      <button class="face-btn face-D prime" data-face="D'">D'</button>
+    </div>
+    <div class="sep"></div>
+    <div class="group">
+      <button class="face-btn face-L" data-face="L">L</button>
+      <button class="face-btn face-L prime" data-face="L'">L'</button>
+    </div>
+    <div class="sep"></div>
+    <div class="group">
+      <button class="face-btn face-R" data-face="R">R</button>
+      <button class="face-btn face-R prime" data-face="R'">R'</button>
+    </div>
+    <div class="sep"></div>
+    <div class="group">
+      <button class="face-btn face-F" data-face="F">F</button>
+      <button class="face-btn face-F prime" data-face="F'">F'</button>
+    </div>
+    <div class="sep"></div>
+    <div class="group">
+      <button class="face-btn face-B" data-face="B">B</button>
+      <button class="face-btn face-B prime" data-face="B'">B'</button>
+    </div>
+  </div>
+
+  <div class="action-row">
+    <div class="difficulty" id="difficulty">
+      <button class="diff-btn" data-diff="8">Easy</button>
+      <button class="diff-btn active" data-diff="20">Medium</button>
+      <button class="diff-btn" data-diff="30">Hard</button>
+    </div>
+    <button class="btn-action primary" id="btn-scramble">Scramble</button>
+    <button class="btn-action success" id="btn-solve" disabled>Solve</button>
+    <button class="btn-action" id="btn-undo" disabled>Undo</button>
+    <button class="btn-action ghost" id="btn-reset" title="Reset to solved">Reset</button>
+    <button class="btn-action ghost btn-icon" id="btn-flip" title="Flip cube">⇅</button>
+    <button class="btn-action ghost btn-icon" id="btn-settings" title="Settings">⚙</button>
+  </div>
+</div>
+
+<canvas id="confetti"></canvas>
+
+<div id="overlay">
+  <div class="panel" id="settings-panel">
+    <h2>Settings <button class="close" data-close>×</button></h2>
+    <div class="row">
+      <span class="label">Theme<small>Switch between dark and light</small></span>
+      <div class="theme-switch" id="theme-switch">
+        <button class="theme-btn active" data-theme="dark">🌙 Dark</button>
+        <button class="theme-btn" data-theme="light">☀ Light</button>
+      </div>
+    </div>
+    <div class="row">
+      <span class="label">Sound effects<small>Turn, flip &amp; solve audio</small></span>
+      <div class="toggle on" id="toggle-sound"></div>
+    </div>
+    <div class="row">
+      <span class="label">Volume</span>
+      <input type="range" id="volume-slider" min="0" max="100" value="55">
+    </div>
+    <div class="row">
+      <span class="label">Animation speed<small>Faster = snappier turns</small></span>
+      <input type="range" id="speed-slider" min="60" max="300" value="180">
+    </div>
+    <div class="row">
+      <span class="label">Confetti on solve</span>
+      <div class="toggle on" id="toggle-confetti"></div>
+    </div>
+
+    <div class="panel-divider"></div>
+
+    <div class="key-group">
+      <div class="key-group-title">Face Turns</div>
+      <div class="key-row"><span>Turn face clockwise</span><span><kbd>U</kbd> <kbd>D</kbd> <kbd>L</kbd> <kbd>R</kbd> <kbd>F</kbd> <kbd>B</kbd></span></div>
+      <div class="key-row"><span>Turn face counter-clockwise</span><span><kbd>Shift</kbd> + key</span></div>
+    </div>
+    <div class="key-group">
+      <div class="key-group-title">Camera &amp; Mouse</div>
+      <div class="key-row"><span>Orbit camera</span><span><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></span></div>
+      <div class="key-row"><span>Rotate whole cube</span><span><kbd>Shift</kbd> + arrows</span></div>
+      <div class="key-row"><span>Flip top↔bottom</span><span><kbd>F</kbd></span></div>
+      <div class="key-row"><span>Turn a face (mouse)</span><span>Drag on a sticker</span></div>
+      <div class="key-row"><span>Orbit camera (mouse)</span><span>Drag on empty space</span></div>
+      <div class="key-row"><span>Zoom</span><span>Scroll wheel</span></div>
+    </div>
+    <div class="key-group">
+      <div class="key-group-title">Actions</div>
+      <div class="key-row"><span>Scramble</span><span><kbd>S</kbd></span></div>
+      <div class="key-row"><span>Solve (auto)</span><span><kbd>X</kbd></span></div>
+      <div class="key-row"><span>Undo last move</span><span><kbd>Z</kbd></span></div>
+    </div>
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+// ====================================================================
+// Opening Animation — Premium Intro Sequence
+// ====================================================================
+const openingEl = document.getElementById('opening');
+const openingCanvas = document.getElementById('opening-canvas');
+const oCtx = openingCanvas.getContext('2d');
+let openingActive = true;
+let openingDismissed = false;
+
+const RUBIK_COLORS = ['#e63953','#ff8a1f','#ffd500','#1f6fff','#1eb86a','#fafafa'];
+const DPR = Math.min(devicePixelRatio, 2.5);
+
+function resizeOpeningCanvas(){
+  const w = window.innerWidth, h = window.innerHeight;
+  openingCanvas.width = w * DPR;
+  openingCanvas.height = h * DPR;
+  openingCanvas.style.width = w + 'px';
+  openingCanvas.style.height = h + 'px';
+}
+resizeOpeningCanvas();
+window.addEventListener('resize', resizeOpeningCanvas);
+
+const particles = [];
+
+class OParticle {
+  constructor(isOrb = false){
+    this.isOrb = isOrb;
+    this.reset();
+  }
+  reset(){
+    const W = openingCanvas.width, H = openingCanvas.height;
+    if(this.isOrb){
+      this.angle = Math.random() * Math.PI * 2;
+      this.orbitRadius = Math.min(W,H) * (0.10 + Math.random() * 0.06);
+      this.speed = 0.25 + Math.random() * 0.2;
+      this.size = (4 + Math.random() * 5) * DPR;
+      this.color = RUBIK_COLORS[Math.floor(Math.random() * RUBIK_COLORS.length)];
+      this.orbitOffX = (Math.random() - 0.5) * W * 0.04;
+      this.orbitOffY = (Math.random() - 0.5) * H * 0.04;
+      this.baseAlpha = 0.35 + Math.random() * 0.35;
+      this.alpha = 0;
+    } else {
+      this.x = Math.random() * W;
+      this.y = Math.random() * H;
+      this.vx = (Math.random() - 0.5) * 0.4 * DPR;
+      this.vy = (Math.random() - 0.5) * 0.4 * DPR;
+      this.size = (1 + Math.random() * 2.2) * DPR;
+      this.color = RUBIK_COLORS[Math.floor(Math.random() * RUBIK_COLORS.length)];
+      this.baseAlpha = 0.1 + Math.random() * 0.3;
+      this.alpha = 0;
+      this.driftPhase = Math.random() * Math.PI * 2;
+      this.driftAmp = (0.15 + Math.random() * 0.4) * DPR;
+    }
+  }
+  update(){
+    if(this.isOrb){
+      this.angle += this.speed * 0.007;
+      const cx = openingCanvas.width/2 + this.orbitOffX;
+      const cy = openingCanvas.height/2 + this.orbitOffY;
+      this.x = cx + Math.cos(this.angle) * this.orbitRadius;
+      this.y = cy + Math.sin(this.angle) * this.orbitRadius * 0.55;
+      if(this.alpha < this.baseAlpha) this.alpha = Math.min(this.baseAlpha, this.alpha + 0.015);
+    } else {
+      this.x += this.vx + Math.sin(this.driftPhase) * this.driftAmp * 0.02;
+      this.y += this.vy;
+      this.driftPhase += 0.006;
+      if(this.alpha < this.baseAlpha) this.alpha = Math.min(this.baseAlpha, this.alpha + 0.008);
+      const W = openingCanvas.width, H = openingCanvas.height;
+      if(this.x < -30) this.x = W + 30;
+      if(this.x > W + 30) this.x = -30;
+      if(this.y < -30) this.y = H + 30;
+      if(this.y > H + 30) this.y = -30;
+    }
+  }
+  draw(ctx){
+    if(this.alpha <= 0.005) return;
+    ctx.globalAlpha = this.alpha;
+    ctx.fillStyle = this.color;
+    if(this.isOrb){
+      ctx.shadowColor = this.color;
+      ctx.shadowBlur = 35 * DPR;
+      ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+    } else {
+      ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+}
+
+for(let i = 0; i < 110; i++) particles.push(new OParticle(false));
+for(let i = 0; i < 6; i++) particles.push(new OParticle(true));
+
+function openingLoop(){
+  const W = openingCanvas.width, H = openingCanvas.height;
+  if(W === 0) return;
+  oCtx.clearRect(0, 0, W, H);
+  for(const p of particles){ p.update(); p.draw(oCtx); }
+  requestAnimationFrame(openingLoop);
+}
+openingLoop();
+
+function dismissOpening(){
+  if(!openingActive || openingDismissed) return;
+  openingDismissed = true;
+  setTimeout(() => {
+    openingEl.classList.add('hide');
+    setTimeout(() => {
+      openingEl.classList.add('dismissed');
+      openingActive = false;
+      openingCanvas.width = 0;
+    }, 750);
+  }, 150);
+}
+
+openingEl.addEventListener('click', dismissOpening);
+openingEl.addEventListener('touchstart', dismissOpening, {passive:true});
+document.addEventListener('keydown', function dismissOnKey(e){
+  if(e.key === ' ' || e.key === 'Enter' || e.key === 'Escape'){
+    e.preventDefault();
+    dismissOpening();
+    document.removeEventListener('keydown', dismissOnKey);
+  }
+});
+setTimeout(() => { if(openingActive && !openingDismissed) dismissOpening(); }, 7000);
+
+// ====================================================================
+// Official Rubik's color palette (refined for premium look)
+// ====================================================================
+const COLORS = {
+  RIGHT: 0xe63953,  // Red
+  LEFT:  0xff8a1f,  // Orange
+  UP:    0xfafafa,  // White
+  DOWN:  0xffd500,  // Yellow
+  FRONT: 0x1f6fff,  // Blue
+  BACK:  0x1eb86a,  // Green
+};
+const FACE_COLOR = { R:COLORS.RIGHT, L:COLORS.LEFT, U:COLORS.UP, D:COLORS.DOWN, F:COLORS.FRONT, B:COLORS.BACK };
+const STICKER_DIR = {
+  R: new THREE.Vector3( 1, 0, 0),
+  L: new THREE.Vector3(-1, 0, 0),
+  U: new THREE.Vector3( 0, 1, 0),
+  D: new THREE.Vector3( 0,-1, 0),
+  F: new THREE.Vector3( 0, 0, 1),
+  B: new THREE.Vector3( 0, 0,-1),
+};
+
+// ====================================================================
+// Sound system (Web Audio synthesis — no asset files)
+// ====================================================================
+const SOUND = { enabled:true, volume:.55, ctx:null };
+function initAudio(){ if(SOUND.ctx) return; SOUND.ctx = new (window.AudioContext||window.webkitAudioContext)(); }
+function ensureAudio(){ if(!SOUND.ctx) initAudio(); if(SOUND.ctx.state==='suspended') SOUND.ctx.resume(); }
+
+function playTurnSound(){
+  if(!SOUND.enabled) return; ensureAudio();
+  const ctx=SOUND.ctx, vol=SOUND.volume, now=ctx.currentTime;
+  const buf=ctx.createBuffer(1, ctx.sampleRate*.04, ctx.sampleRate);
+  const d=buf.getChannelData(0);
+  for(let i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,2);
+  const noise=ctx.createBufferSource(); noise.buffer=buf;
+  const bp=ctx.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=2400; bp.Q.value=1.4;
+  const ng=ctx.createGain();
+  ng.gain.setValueAtTime(.28*vol, now);
+  ng.gain.exponentialRampToValueAtTime(.001, now+.045);
+  noise.connect(bp); bp.connect(ng); ng.connect(ctx.destination);
+  noise.start(now);
+  const osc=ctx.createOscillator(); osc.type='sine'; osc.frequency.value=880;
+  const og=ctx.createGain();
+  og.gain.setValueAtTime(.14*vol, now);
+  og.gain.exponentialRampToValueAtTime(.001, now+.03);
+  osc.connect(og); og.connect(ctx.destination);
+  osc.start(now); osc.stop(now+.035);
+}
+function playFlipSound(){
+  if(!SOUND.enabled) return; ensureAudio();
+  const ctx=SOUND.ctx, vol=SOUND.volume, now=ctx.currentTime;
+  const buf=ctx.createBuffer(1, ctx.sampleRate*.12, ctx.sampleRate);
+  const d=buf.getChannelData(0);
+  for(let i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);
+  const noise=ctx.createBufferSource(); noise.buffer=buf;
+  const bp=ctx.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=600; bp.Q.value=2;
+  const ng=ctx.createGain();
+  ng.gain.setValueAtTime(.32*vol, now);
+  ng.gain.exponentialRampToValueAtTime(.001, now+.12);
+  noise.connect(bp); bp.connect(ng); ng.connect(ctx.destination);
+  noise.start(now);
+  const osc=ctx.createOscillator(); osc.type='sine';
+  osc.frequency.setValueAtTime(320, now);
+  osc.frequency.exponentialRampToValueAtTime(120, now+.1);
+  const og=ctx.createGain();
+  og.gain.setValueAtTime(.14*vol, now);
+  og.gain.exponentialRampToValueAtTime(.001, now+.1);
+  osc.connect(og); og.connect(ctx.destination);
+  osc.start(now); osc.stop(now+.11);
+}
+function playSolveSound(){
+  if(!SOUND.enabled) return; ensureAudio();
+  const ctx=SOUND.ctx, vol=SOUND.volume, now=ctx.currentTime;
+  const notes=[523.25, 659.25, 783.99, 1046.5];
+  notes.forEach((freq,i)=>{
+    const osc=ctx.createOscillator(); osc.type='sine'; osc.frequency.value=freq;
+    const g=ctx.createGain();
+    const t=now+i*.11;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(.22*vol, t+.02);
+    g.gain.exponentialRampToValueAtTime(.001, t+.32);
+    osc.connect(g); g.connect(ctx.destination);
+    osc.start(t); osc.stop(t+.35);
+  });
+  const osc2=ctx.createOscillator(); osc2.type='triangle'; osc2.frequency.value=784;
+  const g2=ctx.createGain();
+  const t2=now+notes.length*.11;
+  g2.gain.setValueAtTime(0, t2);
+  g2.gain.linearRampToValueAtTime(.1*vol, t2+.02);
+  g2.gain.exponentialRampToValueAtTime(.001, t2+.55);
+  osc2.connect(g2); g2.connect(ctx.destination);
+  osc2.start(t2); osc2.stop(t2+.6);
+}
+
+// ====================================================================
+// Move configuration
+// ====================================================================
+const MOVE_CFG = {
+  U:{ ax:'y', vec:[0,1,0], layer: 1, angle:-Math.PI/2 },
+  D:{ ax:'y', vec:[0,1,0], layer:-1, angle: Math.PI/2 },
+  L:{ ax:'x', vec:[1,0,0], layer:-1, angle: Math.PI/2 },
+  R:{ ax:'x', vec:[1,0,0], layer: 1, angle:-Math.PI/2 },
+  F:{ ax:'z', vec:[0,0,1], layer: 1, angle:-Math.PI/2 },
+  B:{ ax:'z', vec:[0,0,1], layer:-1, angle: Math.PI/2 },
+};
+const FACES = ['U','D','L','R','F','B'];
+const AXIS = { x:0, y:1, z:2 };
+
+// ====================================================================
+// Scene setup
+// ====================================================================
+const wrap = document.getElementById('canvas-wrap');
+const scene = new THREE.Scene();
+
+const camera = new THREE.PerspectiveCamera(35, wrap.clientWidth/wrap.clientHeight, .1, 100);
+camera.position.set(4.6, 3.6, 5.2);
+
+const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+wrap.prepend(renderer.domElement);
+
+// --- Orbit controls (snappy, low damping for direct response) ---
+let orbitAnimating = false;
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = .06;          // lower = more direct response
+controls.minDistance = 4.5;
+controls.maxDistance = 13;
+controls.enablePan = false;
+controls.target.set(0, 0, 0);
+controls.rotateSpeed = 1.05;          // a bit faster than default
+controls.zoomSpeed = 1.1;
+controls.enableDamping = true;
+// Allow full vertical orbit — no "stuck at top/bottom" pole limit.
+// Default OrbitControls clamps polarAngle to [0.1, π-0.1] to avoid gimbal
+// flip; removing that clamp lets the user spin all the way over the top
+// (white↔yellow) without getting stuck.
+controls.minPolarAngle = 0;
+controls.maxPolarAngle = Math.PI;
+
+// --- Lighting (cinematic 3-point + hemispheric) ---
+// Lights are kept as references so the theme switcher can tune them for light mode.
+const hemiLight = new THREE.HemisphereLight(0xb0c4ff, 0x1a1a2a, .55);
+scene.add(hemiLight);
+
+const keyLight = new THREE.DirectionalLight(0xffffff, 1.45);
+keyLight.position.set(5, 8, 6);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(2048, 2048);
+keyLight.shadow.camera.near = 1;
+keyLight.shadow.camera.far = 30;
+keyLight.shadow.camera.left = -6;
+keyLight.shadow.camera.right = 6;
+keyLight.shadow.camera.top = 6;
+keyLight.shadow.camera.bottom = -6;
+keyLight.shadow.bias = -.0008;
+keyLight.shadow.radius = 6;
+scene.add(keyLight);
+
+const fillLight = new THREE.DirectionalLight(0x88aaff, .5);
+fillLight.position.set(-5, 2, 4);
+scene.add(fillLight);
+
+const rimLight = new THREE.DirectionalLight(0xffd4a8, .45);
+rimLight.position.set(-3, -2, -6);
+scene.add(rimLight);
+
+const bottomBounce = new THREE.DirectionalLight(0x4466aa, .35);
+bottomBounce.position.set(0, -6, 2);
+scene.add(bottomBounce);
+
+// --- Invisible floor for soft contact shadow ---
+const floor = new THREE.Mesh(
+  new THREE.PlaneGeometry(40, 40),
+  new THREE.ShadowMaterial({ opacity:.32 })
+);
+floor.rotation.x = -Math.PI/2;
+floor.position.y = -2.4;
+floor.receiveShadow = true;
+scene.add(floor);
+
+// --- Cube root group ---
+const cubeRoot = new THREE.Group();
+cubeRoot.scale.set(.86, .86, .86);
+// Nudge the cube just slightly downward so it sits a touch lower in the
+// viewport. The offset is intentionally small to stay near-imperceptible.
+cubeRoot.position.y = -0.25;
+scene.add(cubeRoot);
+
+// Cube faces the camera straight-on (no tilt). Camera position itself provides
+// the standard 3/4 view of U/F/R faces — no cube rotation needed.
+
+// ====================================================================
+// Sticker-style cubie construction
+//   - Black plastic body (rounded box)
+//   - Colored rounded sticker planes on outward faces
+// ====================================================================
+const GAP = .06;
+const SIZE = 1 - GAP;
+const BODY_BEVEL = .08;
+const STICKER_SIZE = SIZE * .84;
+const STICKER_OFFSET = SIZE / 2 + .002;
+const STICKER_THICKNESS = .012;
+const STICKER_BEVEL = .04;
+
+const bodyGeo = new RoundedBoxGeometry(SIZE, SIZE, SIZE, 4, BODY_BEVEL);
+const bodyMat = new THREE.MeshPhysicalMaterial({
+  color: 0x0a0a0d,
+  roughness: .42,
+  metalness: .05,
+  clearcoat: .35,
+  clearcoatRoughness: .45,
+});
+
+const stickerGeo = new RoundedBoxGeometry(STICKER_SIZE, STICKER_SIZE, STICKER_THICKNESS, 3, STICKER_BEVEL);
+const stickerMatCache = {};
+function getStickerMat(color){
+  if(stickerMatCache[color]) return stickerMatCache[color];
+  const m = new THREE.MeshPhysicalMaterial({
+    color,
+    roughness: .34,
+    metalness: .0,
+    clearcoat: .85,
+    clearcoatRoughness: .12,
+    sheen: .4,
+    sheenColor: new THREE.Color(color).multiplyScalar(.7),
+    // Subtle emissive glow so stickers stay vivid even in low light
+    emissive: new THREE.Color(color),
+    emissiveIntensity: .06,
+  });
+  stickerMatCache[color] = m;
+  return m;
+}
+
+function makeCubie(x, y, z){
+  const group = new THREE.Group();
+  const body = new THREE.Mesh(bodyGeo, bodyMat);
+  body.castShadow = true;
+  body.receiveShadow = true;
+  group.add(body);
+
+  const stickers = {}; // initialFace -> color
+  const addSticker = (face, color, pos, rotEuler) => {
+    const m = new THREE.Mesh(stickerGeo, getStickerMat(color));
+    m.position.set(pos[0], pos[1], pos[2]);
+    m.rotation.set(rotEuler[0], rotEuler[1], rotEuler[2]);
+    m.castShadow = true;
+    group.add(m);
+    stickers[face] = color;
+  };
+
+  if(x ===  1) addSticker('R', COLORS.RIGHT, [ STICKER_OFFSET, 0, 0], [0,  Math.PI/2, 0]);
+  if(x === -1) addSticker('L', COLORS.LEFT,  [-STICKER_OFFSET, 0, 0], [0, -Math.PI/2, 0]);
+  if(y ===  1) addSticker('U', COLORS.UP,    [0,  STICKER_OFFSET, 0], [-Math.PI/2, 0, 0]);
+  if(y === -1) addSticker('D', COLORS.DOWN,  [0, -STICKER_OFFSET, 0], [ Math.PI/2, 0, 0]);
+  if(z ===  1) addSticker('F', COLORS.FRONT, [0, 0,  STICKER_OFFSET], [0, 0, 0]);
+  if(z === -1) addSticker('B', COLORS.BACK,  [0, 0, -STICKER_OFFSET], [0, Math.PI, 0]);
+
+  group.position.set(x, y, z);
+  group.userData.stickers = stickers;
+  return group;
+}
+
+for(let x=-1;x<=1;x++)
+  for(let y=-1;y<=1;y++)
+    for(let z=-1;z<=1;z++)
+      cubeRoot.add(makeCubie(x, y, z));
+
+// ====================================================================
+// State
+// ====================================================================
+let moveQueue = [];
+let animating = false;
+let scrambling = false;
+let timerRunning = false;
+let solved = true;
+let moveCount = 0;
+let startTime = 0;
+let timerRAF = null;
+let moveHistory = []; // [{face, ccw}]
+let scrambleDifficulty = 20;
+let animSpeed = 160; // ms per user move (snappier than before)
+
+const timerEl = document.getElementById('timer');
+const movesEl = document.getElementById('moves');
+const statusEl = document.getElementById('status');
+const statusSubEl = document.getElementById('status-sub');
+const bestTimeEl = document.getElementById('best-time');
+const solvedCountEl = document.getElementById('solved-count');
+// Move history panel was removed from the UI; renderHistory() is now a no-op.
+const historyListEl = null;
+const historyCountEl = null;
+const scrambleBtn = document.getElementById('btn-scramble');
+const solveBtn = document.getElementById('btn-solve');
+const undoBtn = document.getElementById('btn-undo');
+const resetBtn = document.getElementById('btn-reset');
+
+// ====================================================================
+// Stats persistence (localStorage)
+// ====================================================================
+const STATS_KEY = 'rubiks-premium-stats-v1';
+function loadStats(){
+  try { return JSON.parse(localStorage.getItem(STATS_KEY)) || { bestTime:null, solvedCount:0 }; }
+  catch(e) { return { bestTime:null, solvedCount:0 }; }
+}
+function saveStats(s){ try { localStorage.setItem(STATS_KEY, JSON.stringify(s)); } catch(e){} }
+let stats = loadStats();
+renderStats();
+
+function fmtTime(cs){
+  // cs = centiseconds
+  const totalSec = cs / 100;
+  const m = Math.floor(totalSec / 60);
+  const s = Math.floor(totalSec) % 60;
+  const t = Math.floor(cs / 10) % 10;
+  if(m > 0) return `${m}:${String(s).padStart(2,'0')}.${t}`;
+  return `${String(s).padStart(2,'0')}.${t}`;
+}
+function renderStats(){
+  bestTimeEl.textContent = stats.bestTime != null ? fmtTime(stats.bestTime) : '--:--';
+  solvedCountEl.textContent = stats.solvedCount;
+}
+
+// ====================================================================
+// Core move
+// ====================================================================
+function doMove(face, ccw, duration, cb){
+  const cfg = MOVE_CFG[face];
+  if(!cfg){ if(cb) cb(); return; }
+  const axisVec = new THREE.Vector3(cfg.vec[0], cfg.vec[1], cfg.vec[2]);
+  const angle = cfg.angle * (ccw ? -1 : 1);
+  const layerVal = cfg.layer;
+  const axIdx = AXIS[cfg.ax];
+
+  const cubies = [];
+  for(const c of cubeRoot.children){
+    if(Math.abs(c.position.getComponent(axIdx) - layerVal) < .5) cubies.push(c);
+  }
+
+  const pivot = new THREE.Group();
+  cubeRoot.add(pivot);
+  for(const c of cubies) pivot.attach(c);
+
+  const startQuat = pivot.quaternion.clone();
+  const deltaQ = new THREE.Quaternion().setFromAxisAngle(axisVec, angle);
+  const endQuat = startQuat.clone().multiply(deltaQ);
+  const dur = duration || 200;
+  const t0 = performance.now();
+
+  function tick(){
+    const t = Math.min((performance.now() - t0) / dur, 1);
+    // Snappy ease-out-cubic: starts fast, settles smoothly — feels more responsive than ease-in-out
+    const e = 1 - Math.pow(1 - t, 3);
+    pivot.quaternion.copy(startQuat).slerp(endQuat, e);
+    if(t < 1) requestAnimationFrame(tick);
+    else {
+      pivot.quaternion.copy(endQuat);
+      pivot.updateMatrixWorld(true);
+      const kids = [...pivot.children];
+      for(const c of kids) cubeRoot.attach(c);
+      cubeRoot.remove(pivot);
+      // Snap each cubie to a clean grid position + nearest 90° quaternion.
+      // This prevents floating-point drift from accumulating across many moves,
+      // which was causing the cube to visibly jitter / feel "unstable" over time.
+      snapCubies(kids);
+      playTurnSound();
+      if(cb) cb();
+    }
+  }
+  tick();
+}
+
+// Snap cubie positions to {-1, 0, 1} on each axis and quaternions to the nearest
+// of the 24 cube orientations. Eliminates floating-point accumulation.
+const SNAP_AXES = [
+  new THREE.Quaternion(),
+];
+(function buildCubeOrientations(){
+  // Generate all 24 orientation quaternions (90° steps around each axis).
+  const halves = [0, Math.PI/2, Math.PI, -Math.PI/2];
+  const seen = new Set();
+  for(const rx of halves) for(const ry of halves) for(const rz of halves){
+    const qx = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0), rx);
+    const qy = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0), ry);
+    const qz = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1), rz);
+    const q = new THREE.Quaternion().multiplyQuaternions(qz, new THREE.Quaternion().multiplyQuaternions(qy, qx)).normalize();
+    const key = [q.x,q.y,q.z,q.w].map(v => v.toFixed(3)).join(',');
+    if(!seen.has(key)){ seen.add(key); SNAP_AXES.push(q); }
+  }
+})();
+function snapCubies(cubies){
+  for(const c of cubies){
+    // Round position components to nearest integer (-1, 0, or 1)
+    c.position.x = Math.round(c.position.x);
+    c.position.y = Math.round(c.position.y);
+    c.position.z = Math.round(c.position.z);
+    // Find nearest of the 24 valid cube orientations.
+    // IMPORTANT: quaternions q and -q represent the SAME rotation (double cover).
+    // We must compare using abs(dot) so that a cubie whose quaternion ended up
+    // as the "negative" representation still snaps to the correct orientation.
+    // Without abs(), the snap can pick a wrong orientation that twists the cubie,
+    // causing center stickers to flip inward and show as black.
+    let best = SNAP_AXES[0], bestAbsDot = -Infinity;
+    for(const q of SNAP_AXES){
+      const d = Math.abs(c.quaternion.dot(q));
+      if(d > bestAbsDot){ bestAbsDot = d; best = q; }
+    }
+    // Preserve the sign convention so we don't flip the quaternion unnecessarily
+    if(c.quaternion.dot(best) < 0){
+      c.quaternion.set(-best.x, -best.y, -best.z, -best.w);
+    } else {
+      c.quaternion.copy(best);
+    }
+    c.updateMatrix();
+  }
+}
+
+// ====================================================================
+// Queue
+// ====================================================================
+function queueMove(face, ccw){
+  if(scrambling) return;
+  moveQueue.push({ face, ccw, speed: animSpeed, isUndo: false });
+  if(!animating) processQueue();
+}
+function queueUndo(){
+  if(scrambling || moveHistory.length === 0) return;
+  // If the cube was solved (e.g., user just solved it and wants to undo the last move),
+  // clear the solved state so the timer/UI behave correctly during the undo.
+  if(solved){
+    solved = false;
+    statusEl.classList.remove('show');
+    resetTimer();
+  }
+  // Pop the last move from history immediately so subsequent undo clicks
+  // queued behind this one operate on the correct prior move.
+  const last = moveHistory.pop();
+  moveQueue.push({ face: last.face, ccw: !last.ccw, speed: animSpeed, isUndo: true });
+  renderHistory();
+  if(!animating) processQueue();
+}
+function processQueue(){
+  if(moveQueue.length === 0){ animating = false; updateUndoState(); return; }
+  animating = true;
+  const m = moveQueue.shift();
+  // For normal moves, push to history. For undos, history was already popped in queueUndo().
+  if(!m.isUndo) moveHistory.push({ face:m.face, ccw:m.ccw });
+  doMove(m.face, m.ccw, m.speed, () => {
+    if(m.isUndo){
+      moveCount = Math.max(0, moveCount - 1);
+    } else {
+      moveCount++;
+      if(!timerRunning && !solved){
+        timerRunning = true;
+        startTime = performance.now();
+        timerEl.classList.add('running');
+        updateTimer();
+      }
+    }
+    movesEl.textContent = moveCount;
+    renderHistory();
+    checkSolved();
+    animating = false;
+    updateUndoState();
+    processQueue();
+  });
+}
+
+// ====================================================================
+// Timer (centisecond precision)
+// ====================================================================
+function updateTimer(){
+  if(!timerRunning) return;
+  const cs = Math.floor((performance.now() - startTime) / 100);
+  timerEl.textContent = fmtTime(cs);
+  timerRAF = requestAnimationFrame(updateTimer);
+}
+function resetTimer(){
+  timerRunning = false;
+  timerEl.textContent = '00:00.0';
+  timerEl.classList.remove('running');
+  if(timerRAF) cancelAnimationFrame(timerRAF);
+}
+function stopTimer(){
+  timerRunning = false;
+  timerEl.classList.remove('running');
+  if(timerRAF) cancelAnimationFrame(timerRAF);
+}
+
+// ====================================================================
+// Solved check — based on sticker world normals vs target face color
+// ====================================================================
+function checkSolved(){
+  const tmp = new THREE.Vector3();
+  for(const cubie of cubeRoot.children){
+    const stickers = cubie.userData.stickers;
+    if(!stickers) continue;
+    for(const initFace in stickers){
+      const color = stickers[initFace];
+      tmp.copy(STICKER_DIR[initFace]).applyQuaternion(cubie.quaternion);
+      // Snap to nearest axis
+      const ax = Math.abs(tmp.x), ay = Math.abs(tmp.y), az = Math.abs(tmp.z);
+      let curFace;
+      if(ax > ay && ax > az) curFace = tmp.x > 0 ? 'R' : 'L';
+      else if(ay > az)       curFace = tmp.y > 0 ? 'U' : 'D';
+      else                   curFace = tmp.z > 0 ? 'F' : 'B';
+      if(FACE_COLOR[curFace] !== color){
+        solved = false;
+        statusEl.classList.remove('show');
+        return;
+      }
+    }
+  }
+  // Solved!
+  if(solved) return; // already in solved state, do nothing
+  solved = true;
+  const finalCs = timerRunning ? Math.floor((performance.now() - startTime) / 100) : null;
+  stopTimer();
+  onSolved(finalCs);
+}
+
+function onSolved(finalCs){
+  statusEl.classList.add('show');
+  playSolveSound();
+  if(finalCs !== null){
+    // Update best time / solved count
+    if(stats.bestTime == null || finalCs < stats.bestTime){
+      stats.bestTime = finalCs;
+      statusSubEl.textContent = `New best: ${fmtTime(finalCs)}`;
+    } else {
+      statusSubEl.textContent = `Time: ${fmtTime(finalCs)} · Moves: ${moveCount}`;
+    }
+    stats.solvedCount += 1;
+    saveStats(stats);
+    renderStats();
+  } else {
+    statusSubEl.textContent = 'Great job!';
+  }
+  if(CONFETTI.enabled) launchConfetti();
+  updateUndoState();
+}
+
+// ====================================================================
+// Move history rendering
+// ====================================================================
+function renderHistory(){
+  // Move history panel was removed from the UI; intentionally a no-op.
+  // moveHistory array is still maintained internally for undo/solve functionality.
+}
+
+function updateUndoState(){
+  // Note: we don't disable on `animating` so the user can queue undo during a move.
+  // We also don't disable on `solved` — user can undo through a solved state to review their moves.
+  undoBtn.disabled = scrambling || moveHistory.length === 0;
+  solveBtn.disabled = scrambling || solved || moveHistory.length === 0;
+}
+
+// ====================================================================
+// Scramble
+// ====================================================================
+function scramble(){
+  if(scrambling || animating) return;
+  moveQueue = [];
+  scrambling = true;
+  solved = false;
+  moveCount = 0;
+  movesEl.textContent = '0';
+  moveHistory = [];
+  renderHistory();
+  resetTimer();
+  statusEl.classList.remove('show');
+  scrambleBtn.disabled = true;
+  solveBtn.disabled = true;
+  undoBtn.disabled = true;
+  resetBtn.disabled = true;
+
+  const seq = [];
+  let last = '';
+  for(let i = 0; i < scrambleDifficulty; i++){
+    let f;
+    do { f = FACES[Math.random()*FACES.length|0]; } while(f === last);
+    last = f;
+    seq.push({ face: f, ccw: Math.random() < .5 });
+  }
+
+  let idx = 0;
+  scrambleBtn.textContent = 'Scrambling…';
+  function next(){
+    if(idx >= seq.length){
+      scrambling = false;
+      scrambleBtn.disabled = false;
+      resetBtn.disabled = false;
+      scrambleBtn.textContent = 'Scramble';
+      moveCount = 0;
+      movesEl.textContent = '0';
+      updateUndoState();
+      return;
+    }
+    const m = seq[idx++];
+    doMove(m.face, m.ccw, 80, next);
+  }
+  next();
+}
+
+// ====================================================================
+// Solve (auto-reverse move history)
+// ====================================================================
+function solveAuto(){
+  if(scrambling || animating || solved || moveHistory.length === 0) return;
+  moveQueue = [];
+  scrambling = true;
+  scrambleBtn.disabled = true;
+  solveBtn.disabled = true;
+  undoBtn.disabled = true;
+  resetBtn.disabled = true;
+  resetTimer();
+  statusEl.classList.remove('show');
+  const seq = [...moveHistory].reverse().map(m => ({ face:m.face, ccw: !m.ccw }));
+  moveHistory = [];
+  renderHistory();
+  let idx = 0;
+  solveBtn.textContent = 'Solving…';
+  function next(){
+    if(idx >= seq.length){
+      scrambling = false;
+      scrambleBtn.disabled = false;
+      resetBtn.disabled = false;
+      solveBtn.textContent = 'Solve';
+      moveCount = 0;
+      movesEl.textContent = '0';
+      playSolveSound();
+      // Mark solved explicitly (checkSolved would also catch it)
+      solved = true;
+      statusSubEl.textContent = 'Auto-solved';
+      statusEl.classList.add('show');
+      if(CONFETTI.enabled) launchConfetti();
+      updateUndoState();
+      return;
+    }
+    const m = seq[idx++];
+    doMove(m.face, m.ccw, 110, next);
+  }
+  next();
+}
+
+// ====================================================================
+// Undo — delegates to the queue so multiple undos can be queued cleanly
+// ====================================================================
+function undo(){
+  queueUndo();
+}
+
+// ====================================================================
+// Hard reset to solved state
+// ====================================================================
+function resetCube(){
+  if(scrambling || animating) return;
+  // Rebuild cubies to identity
+  // Simpler: remove all and recreate
+  while(cubeRoot.children.length) cubeRoot.remove(cubeRoot.children[0]);
+  for(let x=-1;x<=1;x++)
+    for(let y=-1;y<=1;y++)
+      for(let z=-1;z<=1;z++)
+        cubeRoot.add(makeCubie(x, y, z));
+  moveQueue = [];
+  moveHistory = [];
+  moveCount = 0;
+  movesEl.textContent = '0';
+  solved = true;
+  resetTimer();
+  statusEl.classList.remove('show');
+  renderHistory();
+  updateUndoState();
+  playFlipSound();
+}
+
+// ====================================================================
+// Parse face string like "U" or "U'"
+// ====================================================================
+function parseMove(s){
+  if(s.length === 1) return { face: s, ccw: false };
+  return { face: s[0], ccw: true };
+}
+
+// ====================================================================
+// UI: face buttons
+// ====================================================================
+document.querySelectorAll('[data-face]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if(scrambling) return;
+    if(solved){
+      // Starting fresh from solved — clear state but don't reset cube
+      solved = false;
+      moveHistory = [];
+      resetTimer();
+      moveCount = 0;
+      movesEl.textContent = '0';
+      statusEl.classList.remove('show');
+      renderHistory();
+    }
+    const m = parseMove(btn.dataset.face);
+    queueMove(m.face, m.ccw);
+  });
+});
+
+scrambleBtn.addEventListener('click', () => { ensureAudio(); scramble(); });
+solveBtn.addEventListener('click', solveAuto);
+undoBtn.addEventListener('click', undo);
+resetBtn.addEventListener('click', resetCube);
+
+document.getElementById('btn-flip').addEventListener('click', () => rotateCube('x', Math.PI));
+document.getElementById('btn-settings').addEventListener('click', () => openPanel('settings-panel'));
+
+document.getElementById('difficulty').querySelectorAll('.diff-btn').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('.diff-btn').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    scrambleDifficulty = parseInt(b.dataset.diff);
+  });
+});
+
+// ====================================================================
+// Keyboard
+// ====================================================================
+const KEY_MAP = { u:'U', d:'D', l:'L', r:'R', f:'F', b:'B' };
+document.addEventListener('keydown', e => {
+  if(e.target.tagName === 'INPUT') return;
+  const key = e.key;
+  // Action keys
+  if((key === 's' || key === 'S') && !e.ctrlKey && !e.metaKey){ e.preventDefault(); ensureAudio(); scramble(); return; }
+  if((key === 'x' || key === 'X') && !e.ctrlKey && !e.metaKey){ e.preventDefault(); solveAuto(); return; }
+  if((key === 'z' || key === 'Z') && !e.ctrlKey && !e.metaKey && !e.altKey){ e.preventDefault(); undo(); return; }
+  // F alone = flip (legacy). Use F + shift = face turn F'
+  if(key === 'f' && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey){
+    e.preventDefault(); rotateCube('x', Math.PI); return;
+  }
+  if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(key)){
+    e.preventDefault();
+    if(e.shiftKey){
+      if(key === 'ArrowLeft')  rotateCube('y', -Math.PI/2);
+      else if(key === 'ArrowRight') rotateCube('y',  Math.PI/2);
+      else if(key === 'ArrowUp')    rotateCube('x', -Math.PI/2);
+      else if(key === 'ArrowDown')  rotateCube('x',  Math.PI/2);
+    } else {
+      if(key === 'ArrowLeft')  orbitCamera('y', -Math.PI/4);
+      else if(key === 'ArrowRight') orbitCamera('y',  Math.PI/4);
+      else if(key === 'ArrowUp')    orbitCamera('x', -Math.PI/4);
+      else if(key === 'ArrowDown')  orbitCamera('x',  Math.PI/4);
+    }
+    return;
+  }
+  const k = key.toLowerCase();
+  const face = KEY_MAP[k];
+  if(!face || e.ctrlKey || e.metaKey || e.altKey) return;
+  e.preventDefault();
+  if(scrambling) return;
+  if(solved){
+    solved = false;
+    moveHistory = [];
+    resetTimer();
+    moveCount = 0;
+    movesEl.textContent = '0';
+    statusEl.classList.remove('show');
+    renderHistory();
+  }
+  queueMove(face, e.shiftKey);
+});
+
+// ====================================================================
+// Orbit camera animation (arrow keys)
+// ====================================================================
+function orbitCamera(axis, angle){
+  if(scrambling) return;
+  orbitAnimating = true;
+  controls.enableDamping = false;
+  const startPos = camera.position.clone();
+  const spher = new THREE.Spherical();
+  const offset = new THREE.Vector3().copy(startPos).sub(controls.target);
+  spher.setFromVector3(offset);
+  if(axis === 'y') spher.theta += angle;
+  else             spher.phi   += angle;
+  spher.phi = Math.max(.1, Math.min(Math.PI - .1, spher.phi));
+  const endPos = new THREE.Vector3().setFromSpherical(spher).add(controls.target);
+  const dur = 150; const t0 = performance.now();
+  function tick(){
+    const t = Math.min((performance.now() - t0) / dur, 1);
+    const e = 1 - Math.pow(1 - t, 3);
+    camera.position.lerpVectors(startPos, endPos, e);
+    camera.lookAt(controls.target);
+    if(t >= 1){
+      orbitAnimating = false;
+      controls.enableDamping = true;
+      controls.update();
+    }
+    if(t < 1) requestAnimationFrame(tick);
+  }
+  tick();
+}
+
+// ====================================================================
+// Rotate whole cube (Shift+arrow)
+// ====================================================================
+function rotateCube(axis, angle){
+  if(scrambling) return;
+  playFlipSound();
+  // Use quaternion multiplication so the cube can be rotated freely in any
+  // direction without gimbal lock or Euler-angle ambiguity. We premultiply by
+  // a delta rotation around the WORLD axis — this means ArrowUp always rotates
+  // the cube "up" relative to the screen, regardless of how it's currently tilted.
+  const worldAxis = new THREE.Vector3(
+    axis === 'x' ? 1 : 0,
+    axis === 'y' ? 1 : 0,
+    0
+  );
+  const deltaQ = new THREE.Quaternion().setFromAxisAngle(worldAxis, angle);
+  const startQ = cubeRoot.quaternion.clone();
+  const endQ = new THREE.Quaternion().multiplyQuaternions(deltaQ, startQ);
+  const dur = 240; const t0 = performance.now();
+  function tick(){
+    const t = Math.min((performance.now() - t0) / dur, 1);
+    const e = t < .5 ? 2*t*t : 1 - Math.pow(-2*t+2, 2)/2;
+    cubeRoot.quaternion.copy(startQ).slerp(endQ, e);
+    if(t < 1) requestAnimationFrame(tick);
+  }
+  tick();
+}
+
+// ====================================================================
+// Mouse / touch drag-to-turn — click on any sticker and drag to rotate
+// that face/layer. Direction of the drag determines which way the layer turns.
+// ====================================================================
+const raycaster = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+const dragState = {
+  active: false,           // true while a potential drag is in progress
+  hitNormal: null,         // world-space outward normal of the clicked face
+  hitCubie: null,          // the cubie group that was hit
+  hitPoint: null,          // world-space hit point
+  startX: 0, startY: 0,    // screen coords at pointerdown
+  triggered: false,        // true once the drag has triggered a move (so we don't trigger twice)
+};
+const DRAG_THRESHOLD = 8;  // px — minimum drag before a move is triggered
+
+// Get the cubie group that owns a hit mesh (walk up the parent chain)
+function getCubieGroup(obj){
+  let o = obj;
+  while(o && o.parent !== cubeRoot) o = o.parent;
+  return o;
+}
+
+// Convert a screen point to a normalized device coordinate (-1..1)
+function screenToNDC(clientX, clientY){
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.x = ((clientX - r.left) / r.width) * 2 - 1;
+  ndc.y = -((clientY - r.top) / r.height) * 2 + 1;
+  return ndc;
+}
+
+// Pick the closest cube mesh under the pointer; returns {mesh, cubie, point, normal} or null
+function pickCube(clientX, clientY){
+  screenToNDC(clientX, clientY);
+  raycaster.setFromCamera(ndc, camera);
+  // Raycast against all cubie children (bodies + stickers)
+  const meshes = [];
+  cubeRoot.traverse(o => { if(o.isMesh) meshes.push(o); });
+  const hits = raycaster.intersectObjects(meshes, false);
+  if(hits.length === 0) return null;
+  const h = hits[0];
+  const cubie = getCubieGroup(h.object);
+  if(!cubie) return null;
+  // World-space face normal
+  const normal = h.face.normal.clone()
+    .transformDirection(h.object.matrixWorld)
+    .normalize();
+  // Snap to nearest world axis (since faces only ever face ±X, ±Y, ±Z)
+  const ax = Math.abs(normal.x), ay = Math.abs(normal.y), az = Math.abs(normal.z);
+  const snapped = new THREE.Vector3();
+  if(ax > ay && ax > az)      snapped.set(Math.sign(normal.x), 0, 0);
+  else if(ay > az)            snapped.set(0, Math.sign(normal.y), 0);
+  else                        snapped.set(0, 0, Math.sign(normal.z));
+  return { mesh: h.object, cubie, point: h.point.clone(), normal: snapped };
+}
+
+renderer.domElement.addEventListener('pointerdown', e => {
+  if(scrambling || animating) return;
+  // Only consider left button (or touch / pen)
+  if(e.pointerType === 'mouse' && e.button !== 0) return;
+  const pick = pickCube(e.clientX, e.clientY);
+  if(!pick) return; // clicked empty space — let OrbitControls handle the drag
+  // We hit the cube — start a drag-to-turn gesture and disable orbit
+  dragState.active = true;
+  dragState.triggered = false;
+  dragState.hitNormal = pick.normal;
+  dragState.hitCubie = pick.cubie;
+  dragState.hitPoint = pick.point;
+  dragState.startX = e.clientX;
+  dragState.startY = e.clientY;
+  controls.enabled = false;
+});
+
+renderer.domElement.addEventListener('pointermove', e => {
+  if(!dragState.active || dragState.triggered) return;
+  const dx = e.clientX - dragState.startX;
+  const dy = e.clientY - dragState.startY;
+  if(Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+  // Trigger the move based on drag direction
+  dragState.triggered = true;
+  triggerDragMove(dx, dy);
+});
+
+const endDragHandler = () => {
+  if(dragState.active){
+    dragState.active = false;
+    controls.enabled = true;
+  }
+};
+renderer.domElement.addEventListener('pointerup', endDragHandler);
+renderer.domElement.addEventListener('pointercancel', endDragHandler);
+renderer.domElement.addEventListener('pointerleave', endDragHandler);
+
+// Given a drag direction (dx, dy in screen px) and the hit face normal + cubie,
+// determine which face/layer to rotate and in which direction.
+function triggerDragMove(dx, dy){
+  const normal = dragState.hitNormal;     // world-space, axis-aligned (±X/±Y/±Z)
+  const cubiePos = dragState.hitCubie.position;
+  // Project two world-space tangent directions onto the screen to figure out
+  // which way the user dragged. The two tangents are the two axes perpendicular
+  // to the face normal.
+  const axes = [
+    new THREE.Vector3(1, 0, 0),
+    new THREE.Vector3(0, 1, 0),
+    new THREE.Vector3(0, 0, 1),
+  ].filter(a => Math.abs(a.dot(normal)) < 0.5); // the two tangent axes
+
+  // For each tangent, compute its screen-space direction by projecting
+  // (hitPoint) and (hitPoint + tangent) through the camera.
+  const p0 = dragState.hitPoint.clone().project(camera);
+  const screen0 = new THREE.Vector2(p0.x, p0.y);
+  let bestTangent = null, bestDot = -Infinity, bestSign = 1;
+  for(const axis of axes){
+    for(const sign of [1, -1]){
+      const tangent = axis.clone().multiplyScalar(sign);
+      const p1 = dragState.hitPoint.clone().add(tangent).project(camera);
+      // Both vectors in NDC-up convention (y positive = up).
+      // screenDir: NDC y is already up, no flip needed.
+      // dragNDC: screen dy is down, so negate to get NDC-up.
+      const screenDir = new THREE.Vector2(p1.x - p0.x, p1.y - p0.y);
+      const dragNDC = new THREE.Vector2(
+        dx / renderer.domElement.clientWidth * 2,
+        -dy / renderer.domElement.clientHeight * 2
+      );
+      const d = screenDir.dot(dragNDC);
+      if(d > bestDot){ bestDot = d; bestTangent = axis; bestSign = sign; }
+    }
+  }
+  if(!bestTangent) return;
+  // The drag is along `bestTangent * bestSign` (world space).
+  // Rotation axis = normal × dragTangent (right-hand rule) — in WORLD space.
+  const dragVec = bestTangent.clone().multiplyScalar(bestSign);
+  const rotAxisWorld = new THREE.Vector3().crossVectors(normal, dragVec);
+  // The cubie positions and MOVE_CFG entries below are in the cube's LOCAL
+  // space, but `normal`, `dragVec` and therefore `rotAxisWorld` are in world
+  // space. When the cube has been rotated (e.g. flipped so yellow is on top),
+  // world and local axes no longer align, which would otherwise cause wrong
+  // face selection and reversed drag direction. Transform the rotation axis
+  // into local cube space so the rest of the logic is consistent. This is a
+  // no-op when cubeRoot has identity orientation (normal mode).
+  const rotAxis = rotAxisWorld.clone()
+    .applyQuaternion(cubeRoot.quaternion.clone().invert())
+    .normalize();
+  // rotAxis is one of ±X, ±Y, ±Z (local cube space). Snap it.
+  const ax = Math.abs(rotAxis.x), ay = Math.abs(rotAxis.y), az = Math.abs(rotAxis.z);
+  let axisName, axisSign;
+  if(ax > ay && ax > az){ axisName = 'x'; axisSign = Math.sign(rotAxis.x); }
+  else if(ay > az)      { axisName = 'y'; axisSign = Math.sign(rotAxis.y); }
+  else                  { axisName = 'z'; axisSign = Math.sign(rotAxis.z); }
+
+  // Determine the layer: the clicked cubie's position along the rotation axis
+  const cubieLayer = Math.round(cubiePos[axisName]); // -1, 0, or 1
+  if(cubieLayer === 0){
+    // Middle slice — not a standard face turn. We'll map it to the
+    // corresponding outer face move (E→D, M→L, S→F) for simplicity.
+    // Actually, for a 3×3 cube the middle slice is rarely used; skip it gracefully.
+    return;
+  }
+
+  // Find which standard face move this corresponds to.
+  // MOVE_CFG entries map face -> {ax, layer, angle, ...}. We want the entry where:
+  //   ax === axisName AND layer === cubieLayer
+  let face = null;
+  for(const f of FACES){
+    const cfg = MOVE_CFG[f];
+    if(cfg.ax === axisName && cfg.layer === cubieLayer){ face = f; break; }
+  }
+  if(!face) return;
+
+  // Now decide CW vs CCW. The standard MOVE_CFG angle is for a CW turn.
+  // The user's drag implies a rotation of +90° around rotAxis (axisSign direction).
+  // MOVE_CFG.angle is the CW rotation angle around the positive axis vector.
+  // If axisSign matches the sign of (vec · unitAxis), then a positive (CCW) drag
+  // around rotAxis corresponds to MOVE_CFG.angle (CW per right-hand rule).
+  // Simpler: compute the signed angle the user dragged and compare to MOVE_CFG.angle.
+  const cfg = MOVE_CFG[face];
+  const cfgAxisVec = new THREE.Vector3(cfg.vec[0], cfg.vec[1], cfg.vec[2]);
+  // User's drag rotation: +90° around (axisSign * unitAxis) = +90° around rotAxis
+  // CW per our MOVE_CFG: cfg.angle around cfgAxisVec
+  // If rotAxis ≈ +cfgAxisVec, user drag is CCW relative to CW → ccw = (userSign > 0)
+  // If rotAxis ≈ -cfgAxisVec, opposite.
+  const dotWithCfg = rotAxis.dot(cfgAxisVec);
+  // user rotated +90° around rotAxis. cfg.angle is the CW amount around cfgAxisVec.
+  // CCW means: the user's rotation is opposite to cfg.angle's direction.
+  // user_rotation = +90° around rotAxis = sign(dotWithCfg) * 90° around cfgAxisVec
+  // CW (per cfg) = cfg.angle (which is ±90°) around cfgAxisVec.
+  // ccw = (user_rotation_dir != cfg.angle_dir)
+  const userAngleSign = Math.sign(dotWithCfg); // +1 or -1
+  const cfgAngleSign = Math.sign(cfg.angle);
+  const ccw = (userAngleSign !== cfgAngleSign);
+
+  // If the cube was solved, start a fresh move history (matches face-button behavior)
+  if(solved){
+    solved = false;
+    moveHistory = [];
+    resetTimer();
+    moveCount = 0;
+    movesEl.textContent = '0';
+    statusEl.classList.remove('show');
+    renderHistory();
+  }
+  queueMove(face, ccw);
+}
+
+// ====================================================================
+// Resize & render loop
+// ====================================================================
+function onResize(){
+  const w = wrap.clientWidth, h = wrap.clientHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+}
+window.addEventListener('resize', onResize);
+
+function render(){
+  if(!orbitAnimating) controls.update();
+  renderer.render(scene, camera);
+  requestAnimationFrame(render);
+}
+
+// ====================================================================
+// Settings UI
+// ====================================================================
+const overlay = document.getElementById('overlay');
+function openPanel(id){
+  overlay.classList.add('open');
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('open'));
+  document.getElementById(id).classList.add('open');
+}
+function closePanels(){
+  overlay.classList.remove('open');
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('open'));
+}
+overlay.addEventListener('click', e => { if(e.target === e.currentTarget) closePanels(); });
+document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closePanels));
+
+// ====================================================================
+// Theme switcher (dark / light) — persisted via localStorage
+// ====================================================================
+const THEME_KEY = 'rubiks-premium-theme-v1';
+function applyTheme(theme){
+  if(theme === 'light'){
+    document.documentElement.setAttribute('data-theme', 'light');
+    // Light mode: brighter ambient, lighter ground bounce, stronger key, lighter shadow
+    hemiLight.color.set(0xcfe0ff);
+    hemiLight.groundColor.set(0xd0d8e8);
+    hemiLight.intensity = .9;
+    keyLight.intensity = 1.65;
+    fillLight.intensity = .65;
+    rimLight.intensity = .35;
+    // Warmer, slightly stronger bottom bounce so the DOWN face reads as bright as the others
+    bottomBounce.color.set(0xffe8d0);
+    bottomBounce.intensity = .5;
+    floor.material.opacity = .18;
+    // Make the cube body slightly lighter plastic so it doesn't vanish against white bg
+    bodyMat.color.set(0x14141a);
+    // In light mode, stickers don't need emissive boost — strong key light handles it
+    Object.values(stickerMatCache).forEach(m => { m.emissiveIntensity = .0; });
+    // Standard exposure for light mode (plenty of light already)
+    renderer.toneMappingExposure = 1.0;
+  } else {
+    document.documentElement.removeAttribute('data-theme');
+    // Dark mode: tuned for premium cinematic feel — like a museum showcase
+    // Cooler sky + slightly warm ground gives richer ambient than flat blue
+    hemiLight.color.set(0xaec8ff);
+    hemiLight.groundColor.set(0x5a4838);
+    hemiLight.intensity = .8;
+    // Stronger key light with a clearly warm tone for premium cinematic feel
+    keyLight.color.set(0xffdcb0);
+    keyLight.intensity = 1.8;
+    // Cool blue fill for cinematic cool-shadow contrast against the warm key
+    fillLight.color.set(0x6a90ff);
+    fillLight.intensity = .6;
+    // Rim light: warm amber edge highlight to make cube edges pop crisply against dark bg
+    rimLight.color.set(0xffb070);
+    rimLight.intensity = .8;
+    // Stronger, warmer bottom bounce so the DOWN face isn't darker than the others
+    bottomBounce.color.set(0xffd0a0);
+    bottomBounce.intensity = .7;
+    // Softer, more spread shadow — looks like soft studio lighting
+    floor.material.opacity = .26;
+    // Cube body: deep charcoal (not pure black) so edges catch light and read as 3D
+    bodyMat.color.set(0x141420);
+    // Stickers get a gentle emissive glow so colors stay vivid against the dark bg
+    Object.values(stickerMatCache).forEach(m => { m.emissiveIntensity = .14; });
+    // Slightly higher tone-mapping exposure for richer highlights in dark mode
+    renderer.toneMappingExposure = 1.18;
+  }
+  document.querySelectorAll('.theme-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.theme === theme);
+  });
+}
+// Load saved theme (default: dark)
+const savedTheme = (() => { try { return localStorage.getItem(THEME_KEY) || 'dark'; } catch(e){ return 'dark'; } })();
+applyTheme(savedTheme);
+document.querySelectorAll('.theme-btn').forEach(b => {
+  b.addEventListener('click', () => {
+    const t = b.dataset.theme;
+    applyTheme(t);
+    try { localStorage.setItem(THEME_KEY, t); } catch(e){}
+  });
+});
+
+document.getElementById('toggle-sound').addEventListener('click', function(){
+  SOUND.enabled = !SOUND.enabled;
+  this.classList.toggle('on');
+});
+document.getElementById('volume-slider').addEventListener('input', function(){
+  SOUND.volume = this.value / 100;
+});
+document.getElementById('speed-slider').addEventListener('input', function(){
+  animSpeed = parseInt(this.value);
+});
+
+// ====================================================================
+// Confetti on solve
+// ====================================================================
+const CONFETTI = { enabled:true, particles:[], canvas:null, ctx:null };
+(function initConfetti(){
+  const c = document.getElementById('confetti');
+  CONFETTI.canvas = c;
+  CONFETTI.ctx = c.getContext('2d');
+  function resize(){ c.width = window.innerWidth * devicePixelRatio; c.height = window.innerHeight * devicePixelRatio; c.style.width = window.innerWidth + 'px'; c.style.height = window.innerHeight + 'px'; }
+  resize();
+  window.addEventListener('resize', resize);
+})();
+document.getElementById('toggle-confetti').addEventListener('click', function(){
+  CONFETTI.enabled = !CONFETTI.enabled;
+  this.classList.toggle('on');
+});
+
+const CONFETTI_COLORS = ['#e63953','#ff8a1f','#ffd500','#1f6fff','#1eb86a','#fafafa','#5b8cff','#8b5bff'];
+function launchConfetti(){
+  const ctx = CONFETTI.ctx;
+  const W = CONFETTI.canvas.width, H = CONFETTI.canvas.height;
+  const cx = W / 2, cy = H / 2;
+  for(let i = 0; i < 140; i++){
+    const angle = (Math.PI * 2) * (i / 140) + Math.random() * .3;
+    const speed = (8 + Math.random() * 14) * devicePixelRatio;
+    CONFETTI.particles.push({
+      x: cx, y: cy,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 6 * devicePixelRatio,
+      g: .35 * devicePixelRatio,
+      size: (5 + Math.random() * 7) * devicePixelRatio,
+      color: CONFETTI_COLORS[Math.random() * CONFETTI_COLORS.length | 0],
+      rot: Math.random() * Math.PI * 2,
+      vr: (Math.random() - .5) * .3,
+      life: 1,
+      decay: .005 + Math.random() * .008,
+      shape: Math.random() < .5 ? 'rect' : 'circ',
+    });
+  }
+  if(!confettiRunning){ confettiRunning = true; requestAnimationFrame(confettiTick); }
+}
+let confettiRunning = false;
+function confettiTick(){
+  const ctx = CONFETTI.ctx;
+  const W = CONFETTI.canvas.width, H = CONFETTI.canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  for(let i = CONFETTI.particles.length - 1; i >= 0; i--){
+    const p = CONFETTI.particles[i];
+    p.vy += p.g;
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vx *= .992;
+    p.rot += p.vr;
+    p.life -= p.decay;
+    if(p.life <= 0 || p.y > H + 60){
+      CONFETTI.particles.splice(i, 1);
+      continue;
+    }
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, p.life);
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.rot);
+    ctx.fillStyle = p.color;
+    if(p.shape === 'rect') ctx.fillRect(-p.size/2, -p.size/2 * .6, p.size, p.size * .6);
+    else { ctx.beginPath(); ctx.arc(0, 0, p.size/2, 0, Math.PI*2); ctx.fill(); }
+    ctx.restore();
+  }
+  if(CONFETTI.particles.length > 0){
+    requestAnimationFrame(confettiTick);
+  } else {
+    confettiRunning = false;
+    ctx.clearRect(0, 0, W, H);
+  }
+}
+
+// ====================================================================
+// Touch -> ensure audio on first interaction
+// ====================================================================
+window.addEventListener('pointerdown', () => ensureAudio(), { once: true });
+
+// ====================================================================
+// Initial render
+// ====================================================================
+render();
+onResize();
+updateUndoState();
+renderHistory();
+
+console.log('%cRubik\'s Cube — Premium','color:#5b8cff;font-weight:700;font-size:14px');
+console.log('Keys: U/D/L/R/F/B (+Shift=CCW) | Arrows=orbit | Shift+Arrow=rotate | F=Flip | S=Scramble | X=Solve | Z=Undo');
+</script>
+</body>
+</html>
